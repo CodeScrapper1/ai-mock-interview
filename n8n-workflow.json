@@ -1,0 +1,165 @@
+{
+  "name": "Interview Post-Processing",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "webhookId": "interview-completed",
+      "properties": {
+        "httpMethod": "POST",
+        "path": "interview-completed",
+        "responseMode": "lastNode"
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract and format the interview data\nconst interviewData = $input.first().json;\n\n// Format a summary message\nconst summary = {\n  interviewId: interviewData.interviewId,\n  userId: interviewData.userId,\n  role: interviewData.role,\n  seniority: interviewData.seniority,\n  type: interviewData.type,\n  score: interviewData.score,\n  totalQuestions: interviewData.totalQuestions,\n  answeredQuestions: interviewData.answeredQuestions,\n  completionRate: Math.round((interviewData.answeredQuestions / interviewData.totalQuestions) * 100),\n  timestamp: new Date().toISOString()\n};\n\nreturn [summary];"
+      },
+      "id": "format-data",
+      "name": "Format Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Determine performance level\nconst data = $input.first().json;\nlet performanceLevel = 'needs_improvement';\nlet icon = '🔴';\n\nif (data.score >= 80) {\n  performanceLevel = 'excellent';\n  icon = '🟢';\n} else if (data.score >= 60) {\n  performanceLevel = 'good';\n  icon = '🟡';\n}\n\n// Generate actionable recommendations\nlet recommendations = [];\nif (data.completionRate < 100) {\n  recommendations.push('Try to complete all questions in your next interview');\n}\nif (data.score < 60) {\n  recommendations.push('Focus on core concepts for your role');\n  recommendations.push('Practice with more targeted questions');\n} else if (data.score < 80) {\n  recommendations.push('Review areas where you scored lower');\n  recommendations.push('Consider practicing with mixed question types');\n} else {\n  recommendations.push('Great performance! Consider advancing to a higher seniority level');\n}\n\nreturn [{\n  ...data,\n  performanceLevel,\n  icon,\n  recommendations\n}];"
+      },
+      "id": "analyze-performance",
+      "name": "Analyze Performance",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "tableName": "interview_results",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "values": [
+            {
+              "column": "interview_id",
+              "value": "={{ $json.interviewId }}"
+            },
+            {
+              "column": "user_id",
+              "value": "={{ $json.userId }}"
+            },
+            {
+              "column": "role",
+              "value": "={{ $json.role }}"
+            },
+            {
+              "column": "seniority",
+              "value": "={{ $json.seniority }}"
+            },
+            {
+              "column": "type",
+              "value": "={{ $json.type }}"
+            },
+            {
+              "column": "score",
+              "value": "={{ $json.score }}"
+            },
+            {
+              "column": "total_questions",
+              "value": "={{ $json.totalQuestions }}"
+            },
+            {
+              "column": "answered_questions",
+              "value": "={{ $json.answeredQuestions }}"
+            },
+            {
+              "column": "completion_rate",
+              "value": "={{ $json.completionRate }}"
+            },
+            {
+              "column": "performance_level",
+              "value": "={{ $json.performanceLevel }}"
+            },
+            {
+              "column": "recommendations",
+              "value": "={{ JSON.stringify($json.recommendations) }}"
+            },
+            {
+              "column": "created_at",
+              "value": "={{ $json.timestamp }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "save-to-db",
+      "name": "Save to Database",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "subject": "Interview Results: {{ $json.role }} - Score: {{ $json.score }}/100",
+        "text": "Interview Results Summary\n\nRole: {{ $json.role }}\nSeniority: {{ $json.seniority }}\nType: {{ $json.type }}\nScore: {{ $json.score }}/100\nCompletion Rate: {{ $json.completionRate }}%\nPerformance Level: {{ $json.performanceLevel }}\n\nRecommendations:\n{{ $json.recommendations.join('\\n') }}\n\nView full results in your MockAI dashboard."
+      },
+      "id": "send-email",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 1,
+      "position": [1050, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Format Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Data": {
+      "main": [
+        [
+          {
+            "node": "Analyze Performance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Performance": {
+      "main": [
+        [
+          {
+            "node": "Save to Database",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Database": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {},
+  "staticData": null,
+  "tags": ["mock-interview", "ai", "post-processing"],
+  "pinData": {}
+}

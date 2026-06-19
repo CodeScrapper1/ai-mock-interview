@@ -1,0 +1,18 @@
+{
+  "framework": "nextjs",
+  "buildCommand": "npx prisma generate && next build",
+  "outputDirectory": ".next",
+  "installCommand": "npm install",
+  "env": {
+    "DATABASE_URL": "@mongodb-url",
+    "AUTH_SECRET": "@auth-secret",
+    "GEMINI_API_KEY": "@gemini-api-key",
+    "NEXT_PUBLIC_APP_URL": "@next-public-app-url"
+  },
+  "crons": [],
+  "functions": {
+    "api/**/*": {
+      "maxDuration": 30
+    }
+  }
+}
